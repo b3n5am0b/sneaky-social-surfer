@@ -82,3 +82,14 @@ These come from the project brief and are not up for redesign:
 
 This is a proof of concept. No unit tests, no documentation polish. Prove the
 path works and move on.
+
+**No inbox, chat or messaging.** Decided after probing both platforms, so don't
+rediscover it: Messenger threads are end-to-end encrypted and the plaintext is
+not on Meta's servers for any cookie to unlock, the non-encrypted path is a
+proprietary sync protocol, and `mbasic`/`m.facebook.com` now redirect to the
+same client-side app. Instagram's inbox API answers as authenticated and then
+refuses with `4415001`, and its DMs are on the same encryption migration. A DM
+vault would also store the other correspondent's private messages, which
+nothing else here does. If it comes up, the only honest routes are Meta's
+"Download your information" export or the Graph API via a Professional account
+-- not a cookie-based reader.

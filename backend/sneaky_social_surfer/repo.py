@@ -10,6 +10,7 @@ downloading, failed or has been evicted are simply not in the feed -- the
 frontend never renders a placeholder for media that is not on disk.
 """
 
+import hashlib
 import json
 import logging
 import time
@@ -20,6 +21,30 @@ log = logging.getLogger(__name__)
 # COALESCE because not every platform gives a creation timestamp; falling back
 # to discovery time keeps those items in a sensible place instead of last.
 SORT_KEY = 'COALESCE(i.created_at, i.discovered_at)'
+
+# The feed is blended rather than strictly reverse-chronological. Items arrive
+# in per-platform bursts -- one source finishes all of Instagram before the
+# next starts on Facebook -- and most platforms give no creation timestamp, so
+# a plain ORDER BY on the timestamp renders as one platform block after
+# another. Items are bucketed into coarse windows instead and shuffled inside
+# each window: an older window still sorts below a newer one, but within a
+# window the order is a stable hash of the item id. Widen the window to mix
+# harder, narrow it to stay closer to true chronology.
+BLEND_WINDOW = 6 * 3600
+BLEND_SLOTS = 1024
+BLEND_KEY = (f'(CAST({SORT_KEY} / {BLEND_WINDOW} AS INTEGER) * {BLEND_SLOTS} '
+             '+ item_jitter(i.id))')
+
+
+def item_jitter(item_id):
+    """A stable pseudo-random slot for an item id, used to blend the feed.
+
+    Registered on every connection as the SQL function ``item_jitter``.
+    Deterministic on purpose: SQLite's ``random()`` re-rolls per row on every
+    query, so page two would overlap page one and drop items in between.
+    """
+    digest = hashlib.sha1(str(item_id or '').encode()).digest()
+    return int.from_bytes(digest[:4], 'big') % BLEND_SLOTS
 
 ITEM_COLUMNS = """
   i.id, i.platform, i.source_id, i.type, i.permalink, i.author_name, i.author_handle,
@@ -119,6 +144,14 @@ def stored_links(row):
 VISIBLE_STATES = ('complete', 'deferred', 'requested', 'downloading')
 _VISIBLE_SQL = "i.media_state IN ('complete', 'deferred', 'requested', 'downloading')"
 
+# Saved collections are mirrored into the same items table, so the feed has to
+# subtract them. NOT EXISTS rather than NOT IN: an item with no source row at
+# all still belongs in the feed, and `NULL NOT IN (...)` would drop it.
+_NOT_SAVED_SQL = (
+    'NOT EXISTS (SELECT 1 FROM sources fs '
+    "WHERE fs.id = i.source_id AND fs.kind = 'saved')"
+)
+
 
 def request_download(conn, item_id):
     """Mark a deferred item as wanted. Returns the new state, or None."""
@@ -193,7 +226,12 @@ def decode_cursor(cursor):
 
 
 def encode_cursor(row):
-    return f"{row['created_at'] or row['discovered_at']}:{row['id']}"
+    """Both paging queries select their own ordering value as ``sort_key``.
+
+    The feed orders by the blended key and the saved screen by plain time, so
+    the cursor has to carry whichever one its query sorted on.
+    """
+    return f"{row['sort_key']}:{row['id']}"
 
 
 def feed(conn, cursor=None, platform=None, seen=False, limit=20):
@@ -201,8 +239,11 @@ def feed(conn, cursor=None, platform=None, seen=False, limit=20):
 
     Unseen is the default: the feed is for things you have not watched yet.
     ``seen=True`` is the other half -- going back to something on purpose.
+
+    Items mirrored from a platform's own saved collection are excluded: they
+    have their own screen and are not new arrivals to work through.
     """
-    where = [_VISIBLE_SQL, 'x.hidden_at IS NULL']
+    where = [_VISIBLE_SQL, 'x.hidden_at IS NULL', _NOT_SAVED_SQL]
     params = []
     if platform:
         where.append('i.platform = ?')
@@ -211,13 +252,13 @@ def feed(conn, cursor=None, platform=None, seen=False, limit=20):
     decoded = decode_cursor(cursor)
     if decoded:
         sort_at, item_id = decoded
-        where.append(f'({SORT_KEY} < ? OR ({SORT_KEY} = ? AND i.id < ?))')
+        where.append(f'({BLEND_KEY} < ? OR ({BLEND_KEY} = ? AND i.id < ?))')
         params += [sort_at, sort_at, item_id]
 
-    sql = (f'SELECT {ITEM_COLUMNS} FROM items i '
+    sql = (f'SELECT {ITEM_COLUMNS}, {BLEND_KEY} AS sort_key FROM items i '
            'LEFT JOIN interactions x ON x.item_id = i.id '
            f"WHERE {' AND '.join(where)} "
-           f'ORDER BY {SORT_KEY} DESC, i.id DESC LIMIT ?')
+           f'ORDER BY {BLEND_KEY} DESC, i.id DESC LIMIT ?')
     return conn.execute(sql, params + [limit + 1]).fetchall()
 
 
@@ -247,7 +288,7 @@ def saved_items(conn, query=None, cursor=None, limit=20):
         where.append(f'({SORT_KEY} < ? OR ({SORT_KEY} = ? AND i.id < ?))')
         params += [sort_at, sort_at, item_id]
 
-    sql = (f'SELECT {ITEM_COLUMNS} FROM items i '
+    sql = (f'SELECT {ITEM_COLUMNS}, {SORT_KEY} AS sort_key FROM items i '
            'LEFT JOIN interactions x ON x.item_id = i.id '
            'JOIN sources s ON s.id = i.source_id '
            f"WHERE {' AND '.join(where)} "

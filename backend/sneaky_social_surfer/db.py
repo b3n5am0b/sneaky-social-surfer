@@ -12,6 +12,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import repo
+
 log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
@@ -172,6 +174,10 @@ def connect(path: Path) -> sqlite3.Connection:
     conn.execute('PRAGMA synchronous=NORMAL')
     conn.execute('PRAGMA foreign_keys=ON')
     conn.execute('PRAGMA busy_timeout=30000')
+    # The feed's ORDER BY calls this. Registered here because every connection
+    # in both processes is built by this function, and a query using it against
+    # a connection without it fails with 'no such function'.
+    conn.create_function('item_jitter', 1, repo.item_jitter, deterministic=True)
     return conn
 
 
