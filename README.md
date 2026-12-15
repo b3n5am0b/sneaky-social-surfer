@@ -1,5 +1,6 @@
 # Sneaky Social Surfer — self-hosted social feed (POC2)
 
+
 A background worker pulls content from **your own** Reddit, Instagram and Facebook
 accounts into a local vault. A mobile-first PWA shows all of it as one
 reverse-chronological feed.
@@ -7,7 +8,7 @@ reverse-chronological feed.
 No analytics. No ranking. No engagement signals beyond the two you ask for
 yourself (seen, liked). Nothing leaves the box.
 
-**This is a proof of concept.** It covers the basics properly and is not built
+## **This is a 100% vibe-coded proof of concept.** trying to cover the basics properly and is not built
 for scale, for multiple users, or for surviving a platform redesign unattended.
 
 > The original CLI proof of concept — five platforms, the investigation that
@@ -33,10 +34,12 @@ First run does nothing visible: there are no cookies yet.
 
 1. Open **Settings**.
 2. Paste a `cookies.txt` export per platform, or drop several files into
-   **Combined upload** and let them be split by domain.
-3. Each platform should show a green **OK** badge with the account name.
-4. Add a few **Sources** — a subreddit, a creator — then press **Fetch now**.
-5. Items appear in the feed as their media finishes downloading. The first few
+   **Combined upload** and let them be split by domain. easiest way is to open
+   a fresh web browser windows and log to you desired social accounts, then export
+   the cookies using the extension **Cookies.txt". You can then import your cookies to the App
+4. Each platform should show a green **OK** badge with the account name.
+5. Add a few **Sources** — a subreddit, a creator — then press **Fetch now**.
+6. Items appear in the feed as their media finishes downloading. The first few
    cycles are thin; that is the download lagging discovery, not a fault.
 
 ### Running it without Docker
