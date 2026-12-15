@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #0b0f14;
+  --color-ink-soft: #141b24;
+  --color-ink-line: #223040;
+  --color-accent: #38bdf8;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-ink);
+  color: #e6edf3;
+  -webkit-font-smoothing: antialiased;
+  /* The feed is the only thing that scrolls; stop iOS rubber-banding the page. */
+  overscroll-behavior-y: none;
+}
+
+/* Horizontal carousels: snap to each slide, hide the scrollbar on mobile. */
+.snap-row {
+  scroll-snap-type: x mandatory;
+}
+
+.snap-row > * {
+  scroll-snap-align: center;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

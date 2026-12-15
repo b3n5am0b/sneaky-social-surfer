@@ -1,0 +1,15 @@
+# Never let a cookie export reach the build context.
+cookies*.txt
+*.cookies.txt
+.env
+data/
+vault*/
+
+reelvault/
+test_parsing.py
+__pycache__/
+*.pyc
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+.git/

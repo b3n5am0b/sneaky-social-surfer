@@ -1,0 +1,22 @@
+# Never commit session credentials
+cookies.txt
+cookies_*.txt
+*.cookies.txt
+*_cookies.txt
+data/vault/cookies/
+
+# Local content store
+vault/
+vault_*/
+data/
+
+# POC2 dev shell and build artefacts
+.npm-global/
+node_modules/
+.venv/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+.env
+
+__pycache__/
+*.pyc

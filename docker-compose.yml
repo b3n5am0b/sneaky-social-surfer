@@ -1,0 +1,49 @@
+# Sneaky Social Surfer POC2.
+#
+#   cp .env.example .env     # optional; every value has a working default
+#   docker compose up --build
+#
+# All configuration comes from .env. There is deliberately no per-service
+# `environment:` block: a partial list is worse than none, because a variable
+# that is settable in .env but forwarded nowhere fails silently.
+#
+# The API is published on 127.0.0.1 by default. To reach it from a phone on
+# the same LAN, set BIND_ADDR in .env:
+#
+#   BIND_ADDR=0.0.0.0
+#   AUTH_TOKEN=<something long>
+#
+# Set both or neither. Publishing the vault on a network interface publishes
+# live session cookies for your social accounts to everything on that network,
+# and plain HTTP sends the token in clear -- fine on a trusted home LAN,
+# nowhere else. Put it behind TLS before it touches anything routable.
+
+services:
+  api:
+    build: .
+    image: sneaky-social-surfer:poc2
+    container_name: sneaky-social-surfer-api
+    restart: unless-stopped
+    ports:
+      - '${BIND_ADDR:-127.0.0.1}:8000:8000'
+    volumes:
+      - vault:/data
+    env_file:
+      - path: .env
+        required: false
+
+  worker:
+    build: .
+    image: sneaky-social-surfer:poc2
+    container_name: sneaky-social-surfer-worker
+    restart: unless-stopped
+    # One writer only. A second replica would corrupt the cursor bookkeeping.
+    command: ['python', '-m', 'sneaky_social_surfer.worker']
+    volumes:
+      - vault:/data
+    env_file:
+      - path: .env
+        required: false
+
+volumes:
+  vault:

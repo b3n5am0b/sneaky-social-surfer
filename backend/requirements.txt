@@ -1,0 +1,10 @@
+# Runtime dependencies for both the api and worker services.
+# Pinned loosely on purpose: this is a POC, and yt-dlp in particular needs to
+# be upgradable the day a platform changes something.
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.9
+pydantic-settings>=2.6
+python-multipart>=0.0.12
+apscheduler>=3.10,<4
+yt-dlp>=2024.12.0
